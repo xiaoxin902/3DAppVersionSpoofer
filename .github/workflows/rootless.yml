@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   rootless:
-    runs-on: macos-15
+    # Use the Intel hosted pool; Xcode still cross-compiles both iOS slices.
+    runs-on: macos-15-intel
     timeout-minutes: 25
     defaults:
       run:
