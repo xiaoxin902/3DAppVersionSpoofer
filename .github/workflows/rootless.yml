@@ -1,0 +1,107 @@
+name: Theos Rootless CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rootless:
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out project
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install desktop build tools
+        run: |
+          brew install make ldid dpkg
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          xcodebuild -version
+      - name: Install pinned Theos and iOS SDK
+        run: |
+          theos="$RUNNER_TEMP/theos"
+          git clone --filter=blob:none https://github.com/theos/theos.git "$theos"
+          git -C "$theos" checkout --detach 8167f59de02fd32cf45b16bfcb1330dfa5c9974c
+          git -C "$theos" submodule update --init --recursive --depth 1
+          sdk="$RUNNER_TEMP/theos-sdks"
+          git clone --filter=blob:none --sparse https://github.com/theos/sdks.git "$sdk"
+          git -C "$sdk" sparse-checkout set iPhoneOS16.5.sdk
+          git -C "$sdk" checkout --detach 0222fd5413cf4b9af096f37b4621afa2688572f7
+          mkdir -p "$theos/sdks"
+          ln -s "$sdk/iPhoneOS16.5.sdk" "$theos/sdks/iPhoneOS16.5.sdk"
+          test -f "$theos/sdks/iPhoneOS16.5.sdk/System/Library/PrivateFrameworks/Preferences.framework/Preferences.tbd"
+          echo "THEOS=$theos" >> "$GITHUB_ENV"
+      - name: Build and install AltList development framework
+        run: |
+          altlist="$RUNNER_TEMP/altlist"
+          git clone --filter=blob:none https://github.com/opa334/AltList.git "$altlist"
+          git -C "$altlist" checkout --detach 9db09f92eff0404ae7fa9c2fe6c25ba13d5e02d7
+          make -C "$altlist" all FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless \
+            TARGET=iphone:clang:16.5:15.0 ARCHS='arm64 arm64e'
+          framework="$altlist/.theos/obj/AltList.framework"
+          if [[ ! -f "$framework/AltList" ]]; then
+            echo '::error title=AltList::Rootless development framework is missing'
+            exit 1
+          fi
+          mkdir -p "$THEOS/lib/iphone/rootless"
+          cp -R "$framework" "$THEOS/lib/iphone/rootless/"
+      - name: Run configuration tests
+        run: |
+          xcrun --sdk macosx clang -fobjc-arc -Wall -Wextra -framework Foundation \
+            Tests/ConfigTests.m Shared/AVSConfig.m -o "$RUNNER_TEMP/avs-config-tests"
+          "$RUNNER_TEMP/avs-config-tests"
+      - name: Build Theos Rootless package
+        run: |
+          mkdir -p "$RUNNER_TEMP/avs-packages"
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless \
+            TARGET=iphone:clang:16.5:16.0 ARCHS='arm64 arm64e' \
+            THEOS_PACKAGE_DIR="$RUNNER_TEMP/avs-packages"
+      - name: Verify package metadata and both Mach-O slices
+        run: |
+          shopt -s nullglob
+          debs=("$RUNNER_TEMP"/avs-packages/*.deb)
+          if (( ${#debs[@]} != 1 )); then
+            echo '::error title=Rootless package::Expected exactly one newly built .deb'
+            exit 1
+          fi
+          deb="${debs[0]}"
+          pkg=$(dpkg-deb -f "$deb" Package)
+          arch=$(dpkg-deb -f "$deb" Architecture)
+          echo "Package: $pkg; Architecture: $arch"
+          if [[ "$pkg" != com.0xkuj.3dappversionspoofer || "$arch" != iphoneos-arm64 ]]; then
+            echo '::error title=Rootless package metadata::Package ID or architecture did not match'
+            exit 1
+          fi
+          unpack="$RUNNER_TEMP/avs-unpack"
+          dpkg-deb -x "$deb" "$unpack"
+          lib="$unpack/var/jb/Library"
+          for binary in \
+              "$lib/MobileSubstrate/DynamicLibraries/3DAppVersionSpoofer.dylib" \
+              "$lib/PreferenceBundles/3DAppVersionSpooferPrefs.bundle/3DAppVersionSpooferPrefs"; do
+            if ! slices=$(xcrun lipo -archs "$binary"); then
+              echo "::error title=Mach-O slices::Cannot read $(basename "$binary")"
+              exit 1
+            fi
+            echo "$(basename "$binary"): $slices"
+            if [[ "$slices" != 'arm64 arm64e' && "$slices" != 'arm64e arm64' ]]; then
+              echo "::error title=Mach-O slices::$(basename "$binary") must contain arm64 and arm64e"
+              exit 1
+            fi
+          done
+          test -f "$lib/MobileSubstrate/DynamicLibraries/3DAppVersionSpoofer.plist"
+          test -f "$lib/PreferenceLoader/Preferences/3DAppVersionSpooferPrefs.plist"
+      - name: Upload CI package artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: theos-rootless-iphoneos-arm64
+          path: ${{ runner.temp }}/avs-packages/*.deb
+          if-no-files-found: error
+          retention-days: 14

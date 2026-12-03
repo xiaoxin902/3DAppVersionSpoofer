@@ -42,6 +42,10 @@
 3. 只检查**这次**生成的 `packages/` 产物，不要用上游预置的同名历史包。用 `dpkg-deb -f "$DEB" Package Version Architecture Depends` 验证 `com.0xkuj.3dappversionspoofer`、`2.0.3`、`iphoneos-arm64` 和依赖；用 `dpkg-deb -c "$DEB"` 核对 `/var/jb/Library/MobileSubstrate/DynamicLibraries/`、`/var/jb/Library/PreferenceBundles/`、`/var/jb/Library/PreferenceLoader/Preferences/`。将包解到临时目录，用 `lipo -archs`（Linux 可用相应交叉工具或 `llvm-lipo`）分别检查 dylib 和 PreferenceBundle 可执行文件的 `arm64 arm64e`；用 Mach-O 工具核对载入路径。包架构 `iphoneos-arm64` 与二进制同时含两个 slice 不冲突。macOS/Linux 构建未在本次会话实际运行。
 4. 用 Rootless 设备的包管理器安装本次构建。因为同 ID、同版本可能已安装，确认安装的是新产物，不可用重命名 ID 规避冲突。安装后 respring；Settings 和测试应用均需退出再开启。
 
+### GitHub Actions
+
+`.github/workflows/rootless.yml` 在 macOS runner 使用固定的 Theos、iOS 16.5 SDK 与 AltList 源码，构建并检查包架构和两个 Mach-O 文件的切片。推送 `main` 或手动触发后，在 Actions 运行页的 Artifacts 下载 `theos-rootless-iphoneos-arm64`。若 fork 的 Actions 被禁用，先在 fork 的 Actions 页面启用。CI 包独立于 Apelin 真机构建，只作测试产物，不创建 GitHub Release。
+
 ### 自动配置测试
 
 `Tests/ConfigTests.m` 没有读写真实偏好，只测版本/ID 类型检查、两种旧格式、歧义、适用范围和单字段规范化。本机已在 iOS 17.2.1 用签名的 arm64 测试程序运行通过。也可在 macOS 下执行：
