@@ -46,7 +46,11 @@
 
 `.github/workflows/rootless.yml` 在 macOS runner 使用固定的 Theos、iOS 16.5 SDK 与 AltList 源码，构建并检查包架构和两个 Mach-O 文件的切片。推送 `main` 或手动触发后，在 Actions 运行页的 Artifacts 下载 `theos-rootless-iphoneos-arm64`。若 fork 的 Actions 被禁用，先在 fork 的 Actions 页面启用。CI 包独立于 Apelin 真机构建，只作测试产物，不创建 GitHub Release。
 
-### 自动配置测试
+### 简体中文
+
+长按菜单与 Settings 分别从自己的资源包加载 `zh-Hans.lproj/AVS.strings`；其他语言或缺少词条时回退到英文。不使用 SpringBoard 的主 bundle 来找翻译。切换首选语言后，重新启动 SpringBoard 和 Settings 再检查菜单、详情、输入提示和恢复默认。
+
+### 自动配置与本地化测试
 
 `Tests/ConfigTests.m` 没有读写真实偏好，只测版本/ID 类型检查、两种旧格式、歧义、适用范围和单字段规范化。本机已在 iOS 17.2.1 用签名的 arm64 测试程序运行通过。也可在 macOS 下执行：
 

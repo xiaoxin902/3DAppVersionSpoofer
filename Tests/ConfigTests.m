@@ -1,4 +1,5 @@
 #import "../Shared/AVSConfig.h"
+#import "../Shared/AVSLocalization.h"
 #import <assert.h>
 #import <stdio.h>
 
@@ -28,7 +29,13 @@ int main(void) {
         assert([AVSVersions(iosOnly, @"com.example.app") isEqual:@{AVSiOSVersion:@"17.2"}]);
         NSDictionary *appOnly = AVSCanonicalConfig(@{@"appsByBundleID":@{@"com.example.app":@{AVSAppVersion:@"9.1", AVSiOSVersion:@"0"}}});
         assert([AVSVersions(appOnly, @"com.example.app") isEqual:@{AVSAppVersion:@"9.1"}]);
-        puts("Config tests passed");
+        NSBundle *resources = [NSBundle bundleWithPath:[NSFileManager.defaultManager.currentDirectoryPath stringByAppendingPathComponent:@"layout/Library/Application Support/3DAppVersionSpoofer.bundle"]];
+        NSBundle *zh = AVSStringsBundleForLanguages(resources, @[@"zh-Hans-CN"]);
+        NSBundle *en = AVSStringsBundleForLanguages(resources, @[@"en-US"]);
+        assert([AVSLocalized(zh, @"Spoof App Version") isEqual:@"修改应用版本"]);
+        assert([AVSLocalized(en, @"Spoof App Version") isEqual:@"Spoof App Version"]);
+        assert([AVSLocalized(zh, @"Untranslated") isEqual:@"Untranslated"]);
+        puts("Config and localization tests passed");
     }
     return 0;
 }

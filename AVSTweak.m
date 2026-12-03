@@ -6,8 +6,11 @@
 #import <notify.h>
 #import <stdlib.h>
 #import <errno.h>
+#import "Shared/AVSLocalization.h"
 
 static void AVSInstallMenu(void);
+static NSBundle *MenuStrings;
+#define MenuText(key) AVSLocalized(MenuStrings, (key))
 static NSString * const ShortVersion = @"CFBundleShortVersionString";
 static NSString * const ShortcutType = @"com.0xkuj.3DAppVersionSpoofer";
 
@@ -133,7 +136,7 @@ static void HookItems(SBIconView *view, SEL cmd, NSArray *items) {
         SBSApplicationShortcutItem *item = [[objc_lookUpClass("SBSApplicationShortcutItem") alloc] init];
         if (item) {
             item.type = ShortcutType;
-            item.localizedTitle = @"Spoof App Version";
+            item.localizedTitle = MenuText(@"Spoof App Version");
             if (!updated) updated = items ? [items mutableCopy] : [NSMutableArray array];
             [updated addObject:item];
         }
@@ -169,8 +172,8 @@ static void SaveResult(SBIconView *view, NSString *bundleID, NSDictionary *chang
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{
             UIViewController *host = Presenter(view);
             if (!host || [host isKindOfClass:UIAlertController.class]) return;
-            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Could Not Save" message:error.localizedDescription preferredStyle:UIAlertControllerStyleAlert];
-            [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:MenuText(@"Could Not Save") message:([error.domain isEqual:NSPOSIXErrorDomain] && error.code == EINVAL ? MenuText(@"Use a version such as 17.2.1, or leave the field blank to use its original value.") : error.localizedDescription) preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:MenuText(@"OK") style:UIAlertActionStyleCancel handler:nil]];
             [host presentViewController:alert animated:YES completion:nil];
         });
     });
@@ -183,11 +186,11 @@ static void PresentEditor(SBIconView *view, NSString *bundleID, NSDictionary *in
         return;
     }
     NSDictionary *versions = AVSVersions(MenuConfig, bundleID);
-    NSString *stock = [info[ShortVersion] isKindOfClass:NSString.class] ? info[ShortVersion] : @"Unknown";
-    NSString *message = [NSString stringWithFormat:@"%@ · Installed: %@\nLeave either field empty to use its original value. Relaunch the app after saving.", bundleID, stock];
-    UIAlertController *editor = [UIAlertController alertControllerWithTitle:@"Spoof App Version" message:message preferredStyle:UIAlertControllerStyleAlert];
+    NSString *stock = [info[ShortVersion] isKindOfClass:NSString.class] ? info[ShortVersion] : MenuText(@"Unknown");
+    NSString *message = [NSString stringWithFormat:MenuText(@"%@ · Installed: %@\nLeave either field empty to use its original value. Relaunch the app after saving."), bundleID, stock];
+    UIAlertController *editor = [UIAlertController alertControllerWithTitle:MenuText(@"Spoof App Version") message:message preferredStyle:UIAlertControllerStyleAlert];
     NSArray *keys = @[AVSAppVersion, AVSiOSVersion];
-    NSArray *labels = @[@"App version", @"iOS version (UIDevice)"];
+    NSArray *labels = @[MenuText(@"App Version"), MenuText(@"iOS Version (UIDevice)")];
     for (NSUInteger i=0; i<keys.count; i++) {
         [editor addTextFieldWithConfigurationHandler:^(UITextField *field) {
             field.placeholder = labels[i];
@@ -197,15 +200,15 @@ static void PresentEditor(SBIconView *view, NSString *bundleID, NSDictionary *in
     }
     __weak UIAlertController *weakEditor = editor;
     __weak SBIconView *weakView = view;
-    [editor addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+    [editor addAction:[UIAlertAction actionWithTitle:MenuText(@"Save") style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
         NSArray<UITextField *> *fields = weakEditor.textFields;
         if (fields.count != 2) return;
         SaveResult(weakView, bundleID, @{AVSAppVersion: fields[0].text ?: @"", AVSiOSVersion: fields[1].text ?: @""});
     }]];
-    [editor addAction:[UIAlertAction actionWithTitle:@"Restore Defaults" style:UIAlertActionStyleDestructive handler:^(__unused UIAlertAction *action) {
+    [editor addAction:[UIAlertAction actionWithTitle:MenuText(@"Restore Defaults") style:UIAlertActionStyleDestructive handler:^(__unused UIAlertAction *action) {
         SaveResult(weakView, bundleID, @{AVSAppVersion:@"", AVSiOSVersion:@""});
     }]];
-    [editor addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [editor addAction:[UIAlertAction actionWithTitle:MenuText(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     [host presentViewController:editor animated:YES completion:nil];
 }
 
@@ -244,6 +247,8 @@ static void AVSInstallMenu(void) {
         os_log_error(Log(), "Shortcut hooks disabled: incompatible SpringBoard selectors");
         return;
     }
+    NSString *resourcePath = AVSBootstrapPath(@"/Library/Application Support/3DAppVersionSpoofer.bundle");
+    if (resourcePath) MenuStrings = AVSStringsBundle([NSBundle bundleWithPath:resourcePath]);
     MSHookMessageEx(object_getClass(view), activate, (IMP)HookActivate, (IMP *)&OriginalActivate);
     MSHookMessageEx(view, set, (IMP)HookItems, (IMP *)&OriginalItems);
     dispatch_queue_t queue = dispatch_queue_create(AVS_PACKAGE_ID ".config", DISPATCH_QUEUE_SERIAL);

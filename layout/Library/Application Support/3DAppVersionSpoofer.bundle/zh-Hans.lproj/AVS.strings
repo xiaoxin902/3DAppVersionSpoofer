@@ -1,0 +1,11 @@
+"Spoof App Version" = "修改应用版本";
+"Could Not Save" = "无法保存";
+"Use a version such as 17.2.1, or leave the field blank to use its original value." = "请输入类似 17.2.1 的版本号，或留空以使用原值。";
+"OK" = "好";
+"Unknown" = "未知";
+"%@ · Installed: %@\nLeave either field empty to use its original value. Relaunch the app after saving." = "%@ · 已安装版本：%@\n任一字段留空即使用原值。保存后请退出并重新打开应用。";
+"App Version" = "应用版本";
+"iOS Version (UIDevice)" = "iOS 版本（UIDevice）";
+"Save" = "保存";
+"Restore Defaults" = "恢复默认";
+"Cancel" = "取消";

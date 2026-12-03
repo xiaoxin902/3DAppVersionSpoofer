@@ -15,6 +15,7 @@ NSDictionary *AVSVersions(NSDictionary *config, NSString *bundleID);
 NSDictionary *AVSCanonicalConfig(NSDictionary *config);
 // Only privileged UI hosts opt into legacy stock migration; sandboxed apps never do.
 NSDictionary *AVSReadConfig(BOOL allowStockMigration, NSError **error);
+NSString *AVSBootstrapPath(NSString *path);
 BOOL AVSWriteVersions(NSString *bundleID, NSDictionary *changes, NSError **error);
 BOOL AVSWriteSetting(NSString *key, id value, NSError **error);
 BOOL AVSResetConfig(NSError **error);

@@ -108,8 +108,7 @@ NSDictionary *AVSVersions(NSDictionary *config, NSString *bundleID) {
     return config[Apps][bundleID] ?: @{};
 }
 
-static NSString *ConfigPath(void) {
-    NSString *stock = @"/var/mobile/Library/Preferences/" @AVS_PACKAGE_ID @".plist";
+NSString *AVSBootstrapPath(NSString *path) {
 #ifdef APELIN_BOOTSTRAP_ROOTHIDE
     static const char anchor = 0;
     Dl_info info;
@@ -117,12 +116,16 @@ static NSString *ConfigPath(void) {
     NSArray *parts = [@(info.dli_fname) componentsSeparatedByString:@"/"];
     for (NSUInteger i=0; i<parts.count; i++) {
         if ([parts[i] hasPrefix:@".jbroot-"])
-            return [[[parts subarrayWithRange:NSMakeRange(0,i+1)] componentsJoinedByString:@"/"] stringByAppendingString:stock];
+            return [[[parts subarrayWithRange:NSMakeRange(0,i+1)] componentsJoinedByString:@"/"] stringByAppendingString:path];
     }
     return nil;
 #else
-    return [@"/var/jb" stringByAppendingString:stock];
+    return [@"/var/jb" stringByAppendingString:path];
 #endif
+}
+
+static NSString *ConfigPath(void) {
+    return AVSBootstrapPath(@"/var/mobile/Library/Preferences/" @AVS_PACKAGE_ID @".plist");
 }
 
 static NSDictionary *ReadFile(NSString *path, NSError **error) {

@@ -98,6 +98,8 @@ jobs:
           done
           test -f "$lib/MobileSubstrate/DynamicLibraries/3DAppVersionSpoofer.plist"
           test -f "$lib/PreferenceLoader/Preferences/3DAppVersionSpooferPrefs.plist"
+          test -s "$lib/Application Support/3DAppVersionSpoofer.bundle/zh-Hans.lproj/AVS.strings"
+          test -s "$lib/PreferenceBundles/3DAppVersionSpooferPrefs.bundle/zh-Hans.lproj/AVS.strings"
       - name: Upload CI package artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
