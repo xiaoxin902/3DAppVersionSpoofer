@@ -1,130 +1,47 @@
-#include "AVSRootListController.h"
-#import <spawn.h>
+#import "AVSRootListController.h"
+#import "../Shared/AVSConfig.h"
 
 @implementation AVSRootListController
-
 - (NSArray *)specifiers {
-	if (!_specifiers) {
-		_specifiers = [self loadSpecifiersFromPlistName:@"Root" target:self];
-	}
-
-	return _specifiers;
+    if (!_specifiers) _specifiers = [self loadSpecifiersFromPlistName:@"Root" target:self];
+    return _specifiers;
 }
 
-- (void)loadView {
-    [super loadView];
-	[self headerCell];
+- (id)readPreferenceValue:(PSSpecifier *)specifier {
+    NSString *key = [specifier propertyForKey:@"key"];
+    return @(AVSSetting(AVSReadConfig(YES, NULL), key));
 }
 
-- (void)headerCell
-{
-	@autoreleasepool {
-	UIView *headerView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 0, 140)];
-	int width = [[UIScreen mainScreen] bounds].size.width;
-	CGRect frame = CGRectMake(0, 20, width, 60);
-	CGRect botFrame = CGRectMake(0, 55, width, 60);
- 
-		_label = [[UILabel alloc] initWithFrame:frame];
-		[_label setNumberOfLines:1];
-		_label.font = [UIFont fontWithName:@"HelveticaNeue-UltraLight" size:35];
-		[_label setText:@"3DAppVersionSpoofer"];
-		[_label setBackgroundColor:[UIColor clearColor]];
-		_label.textAlignment = NSTextAlignmentCenter;
-		_label.alpha = 1;
-
-		_underLabel = [[UILabel alloc] initWithFrame:botFrame];
-		[_underLabel setNumberOfLines:4];
-		_underLabel.font = [UIFont fontWithName:@"HelveticaNeue-Light" size:14];
-		[_underLabel setText:@"\nSpoof Any App Version\n\n Created by 0xkuj"];
-		[_underLabel setBackgroundColor:[UIColor clearColor]];
-		_underLabel.textColor = [UIColor grayColor];
-		_underLabel.textAlignment = NSTextAlignmentCenter;
-		_underLabel.alpha = 1;
-		
-		[headerView addSubview:_label];
-		[headerView addSubview:_underLabel];
-		
-		[[self table] setTableHeaderView:headerView];		
-	}
+- (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
+    NSError *error = nil;
+    if (!AVSWriteSetting([specifier propertyForKey:@"key"], value, &error)) {
+        [self reloadSpecifier:specifier];
+        [self avsShowMessage:@"Could Not Save" detail:error.localizedDescription];
+    }
 }
 
-/* read values from preferences */
-- (id)readPreferenceValue:(PSSpecifier*)specifier {
-	NSDictionary* dict = [NSDictionary dictionaryWithContentsOfFile:SPOOF_VER_PLIST_WITH_PATH];
-	id obj = [dict objectForKey:[[specifier properties] objectForKey:@"key"]];
-	if(!obj)
-	{
-		obj = [[specifier properties] objectForKey:@"default"];
-	}
-
-	return obj;
+- (void)avsShowMessage:(NSString *)title detail:(NSString *)detail {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:detail preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
-/* set the value immediately when needed */
-- (void)setPreferenceValue:(id)value specifier:(PSSpecifier*)specifier {
-	NSMutableDictionary *settings = [NSMutableDictionary dictionaryWithContentsOfFile:SPOOF_VER_PLIST_WITH_PATH];
-	if (!settings) {
-		settings = [NSMutableDictionary dictionary];
-	}
-	[settings setObject:value forKey:specifier.properties[@"key"]];
-	[settings writeToFile:SPOOF_VER_PLIST_WITH_PATH atomically:YES];
-	CFStringRef notificationName = (__bridge CFStringRef)specifier.properties[@"PostNotification"];
-	if (notificationName) {
-		CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), notificationName, NULL, NULL, YES);
-	}
+- (void)defaultsettings:(__unused PSSpecifier *)specifier {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Restore Defaults?" message:@"This clears both versions for all apps and restores both switches. Relaunch affected apps afterward." preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    __weak typeof(self) weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:@"Restore" style:UIAlertActionStyleDestructive handler:^(__unused UIAlertAction *action) {
+        NSError *error = nil;
+        if (AVSResetConfig(&error)) [weakSelf reloadSpecifiers];
+        else dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), ^{
+            [weakSelf avsShowMessage:@"Could Not Reset" detail:error.localizedDescription];
+        });
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
-/* default settings and repsring right after. files to be deleted are specified in this function */
--(void)defaultsettings:(PSSpecifier*)specifier {
-	UIAlertController* alertController = [UIAlertController alertControllerWithTitle:@"Confirmation"
-    									                    message:@"This will restore 3DAppVersionSpoofer Settings to default\nAre you sure?" 
-    														preferredStyle:UIAlertControllerStyleAlert];
-	/* prepare function for "yes" button */
-	UIAlertAction* OKAction = [UIAlertAction actionWithTitle:@"Yes" style:UIAlertActionStyleDefault
-    		handler:^(UIAlertAction * action) {
-				[[NSFileManager defaultManager] removeItemAtURL:[NSURL fileURLWithPath:SPOOF_VER_PLIST_WITH_PATH] error: nil];
-    			[self reload];
-				UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Notice"
-				message:@"Settings restored to default\nPlease respring your device" 
-				preferredStyle:UIAlertControllerStyleAlert];
-				UIAlertAction* DoneAction =  [UIAlertAction actionWithTitle:@"Respring" style:UIAlertActionStyleDefault
-    			handler:^(UIAlertAction * action) {
-					[self respring];
-				}];
-				[alert addAction:DoneAction];
-				[self presentViewController:alert animated:YES completion:nil];
-	}];
-	/* prepare function for "no" button" */
-	UIAlertAction *cancelAction = [UIAlertAction actionWithTitle:@"No" style: UIAlertActionStyleCancel handler:^(UIAlertAction * action) { return; }];
-	/* actually assign those actions to the buttons */
-	[alertController addAction:OKAction];
-    [alertController addAction:cancelAction];
-	/* present the dialog and wait for an answer */
-	[self presentViewController:alertController animated:YES completion:nil];
-	return;
-}
-
-- (void)respring {
-	pid_t pid;
-	const char* args[] = {"killall", "backboardd", NULL};
-	posix_spawn(&pid, jbroot("/usr/bin/killall"), NULL, NULL, (char* const*)args, NULL);
-}
-
--(void)openTwitter {
-	UIApplication *application = [UIApplication sharedApplication];
-	NSURL *URL = [NSURL URLWithString:@"https://www.twitter.com/omrkujman"];
-	[application openURL:URL options:@{} completionHandler:^(BOOL success) {return;}];
-}
-
--(void)donationLink {
-	UIApplication *application = [UIApplication sharedApplication];
-	NSURL *URL = [NSURL URLWithString:@"https://www.paypal.me/0xkuj"];
-	[application openURL:URL options:@{} completionHandler:^(BOOL success) {return;}];
-}
-
--(void)openGithub {
-	UIApplication *application = [UIApplication sharedApplication];
-	NSURL *URL = [NSURL URLWithString:@"https://github.com/0xkuj/3DAppVersionSpoofer"];
-	[application openURL:URL options:@{} completionHandler:^(BOOL success) {return;}];
-}
+- (void)openTwitter { [self avsOpen:@"https://www.twitter.com/omrkujman"]; }
+- (void)donationLink { [self avsOpen:@"https://www.paypal.me/0xkuj"]; }
+- (void)openGithub { [self avsOpen:@"https://github.com/0xkuj/3DAppVersionSpoofer"]; }
+- (void)avsOpen:(NSString *)url { [UIApplication.sharedApplication openURL:[NSURL URLWithString:url] options:@{} completionHandler:nil]; }
 @end

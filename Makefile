@@ -1,17 +1,16 @@
+export THEOS_PACKAGE_SCHEME = rootless
+export TARGET = iphone:clang:latest:16.0
+export ARCHS = arm64 arm64e
 INSTALL_TARGET_PROCESSES = SpringBoard
-TARGET := iphone:clang:14.5:14.5
-
-ARCHS = arm64 arm64e
-GO_EASY_ON_ME = 1
 FINALPACKAGE = 1
-DEBUG = 0
 
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = 3DAppVersionSpoofer
-
-3DAppVersionSpoofer_FILES = Tweak.x
-3DAppVersionSpoofer_CFLAGS = -fobjc-arc
+3DAppVersionSpoofer_FILES = Tweak.x AVSTweak.m Shared/AVSConfig.m
+3DAppVersionSpoofer_CFLAGS = -fobjc-arc -fvisibility=hidden
+3DAppVersionSpoofer_FRAMEWORKS = Foundation UIKit CoreFoundation
+3DAppVersionSpoofer_LIBRARIES = substrate
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 SUBPROJECTS += 3dappversionspooferprefs

@@ -1,6 +1,8 @@
 # 3DAppVersionSpoofer
 Spoof App Version right from your 3D menu!
 
+本分支的 Rootless 审计、Theos 构建与验证步骤见 [AUDIT-ROOTLESS.md](AUDIT-ROOTLESS.md)。下面的截图来自上游，不代表当前界面。
+
 This tweak will NOT change any files related to your app. its all about hooking.
 
 How to use: 

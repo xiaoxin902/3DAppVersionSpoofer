@@ -71,7 +71,7 @@
 			<key>label</key>
 			<string>MISCELLANEOUS</string>
 			<key>footerText</key>
-			<string>Restore to default settings - will restore your tweak preferences back to first-time configuration</string>
+			<string>An app must be relaunched after changes. Restoring defaults clears all saved overrides.</string>
 		</dict>
 		<dict>
 			<key>action</key>
